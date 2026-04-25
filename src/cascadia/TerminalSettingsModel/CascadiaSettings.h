@@ -75,6 +75,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         std::unordered_map<winrt::hstring, winrt::hstring> colorSchemeRemappings;
         bool fixupsAppliedDuringLoad{ false };
         std::set<std::string> themesChangeLog;
+        std::vector<winrt::hstring> incompleteColorSchemes;
 
         void clear();
     };

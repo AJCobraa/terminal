@@ -43,7 +43,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
             return Name();
         }
 
-        static com_ptr<ColorScheme> FromJson(const Json::Value& json);
+        static std::tuple<com_ptr<ColorScheme>, bool> FromJson(const Json::Value& json);
         Json::Value ToJson() const;
 
         com_array<Core::Color> Table() const noexcept;
@@ -59,7 +59,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         WINRT_PROPERTY(Core::Color, CursorColor, static_cast<Core::Color>(DEFAULT_CURSOR_COLOR));
 
     private:
-        bool _layerJson(const Json::Value& json);
+        bool _layerJson(const Json::Value& json, bool& isIncomplete);
 
         std::array<Core::Color, COLOR_TABLE_SIZE> _table;
     };
