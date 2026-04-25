@@ -30,6 +30,7 @@ namespace SettingsModelUnitTests
         TEST_METHOD(LayerColorSchemesWithUserOwnedCollisionRetargetsAllProfiles);
         TEST_METHOD(LayerColorSchemesWithUserOwnedCollisionWithFragments);
         TEST_METHOD(LayerColorSchemesWithUserOwnedMultipleCollisions);
+        TEST_METHOD(ParseIncompleteColorScheme);
 
         static Core::Color rgb(uint8_t r, uint8_t g, uint8_t b) noexcept
         {
@@ -64,7 +65,7 @@ namespace SettingsModelUnitTests
                                           "}" };
 
         const auto schemeObject = VerifyParseSucceeded(campbellScheme);
-        auto scheme = ColorScheme::FromJson(schemeObject);
+        auto [scheme, isIncomplete] = ColorScheme::FromJson(schemeObject);
         VERIFY_ARE_EQUAL(L"Campbell", scheme->Name());
         VERIFY_ARE_EQUAL(til::color(0xf2, 0xf2, 0xf2, 255), til::color{ scheme->Foreground() });
         VERIFY_ARE_EQUAL(til::color(0x0c, 0x0c, 0x0c, 255), til::color{ scheme->Background() });
@@ -85,6 +86,40 @@ namespace SettingsModelUnitTests
         Log::Comment(L"Roundtrip Test for Color Scheme");
         auto outJson{ scheme->ToJson() };
         VERIFY_ARE_EQUAL(schemeObject, outJson);
+    }
+
+    void ColorSchemeTests::ParseIncompleteColorScheme()
+    {
+        const std::string incompleteScheme{ "{"
+                                          "\"name\": \"Incomplete\","
+                                          "\"background\" : \"#0C0C0C\","
+                                          "\"black\" : \"#0C0C0C\","
+                                          "\"blue\" : \"#0037DA\","
+                                          "\"brightBlack\" : \"#767676\","
+                                          "\"brightBlue\" : \"#3B78FF\","
+                                          "\"brightCyan\" : \"#61D6D6\","
+                                          "\"brightGreen\" : \"#16C60C\","
+                                          "\"brightPurple\" : \"#B4009E\","
+                                          "\"brightRed\" : \"#E74856\","
+                                          "\"brightWhite\" : \"#F2F2F2\","
+                                          "\"brightYellow\" : \"#F9F1A5\","
+                                          "\"cyan\" : \"#3A96DD\","
+                                          "\"green\" : \"#13A10E\","
+                                          "\"purple\" : \"#881798\","
+                                          "\"magenta\" : \"#881798\","
+                                          "\"red\" : \"#C50F1F\""
+                                          "}" };
+
+        const auto schemeObject = VerifyParseSucceeded(incompleteScheme);
+        auto [scheme, isIncomplete] = ColorScheme::FromJson(schemeObject);
+        VERIFY_IS_TRUE(isIncomplete);
+        VERIFY_IS_NOT_NULL(scheme);
+        VERIFY_ARE_EQUAL(L"Incomplete", scheme->Name());
+
+        // white and yellow are missing, they should fallback to Campbell
+        auto table = scheme->Table();
+        VERIFY_ARE_EQUAL(til::color(0xcc, 0xcc, 0xcc, 255), til::color{ table.GetAt(7) }); // white
+        VERIFY_ARE_EQUAL(til::color(0xc1, 0x9c, 0x00, 255), til::color{ table.GetAt(3) }); // yellow
     }
 
     void ColorSchemeTests::LayerColorSchemesOnArray()

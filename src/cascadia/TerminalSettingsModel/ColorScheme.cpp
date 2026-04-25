@@ -78,10 +78,11 @@ winrt::com_ptr<ColorScheme> ColorScheme::Copy() const
 // - json: an object which should be a serialization of a ColorScheme object.
 // Return Value:
 // - Returns nullptr for invalid JSON.
-winrt::com_ptr<ColorScheme> ColorScheme::FromJson(const Json::Value& json)
+std::tuple<winrt::com_ptr<ColorScheme>, bool> ColorScheme::FromJson(const Json::Value& json)
 {
-    auto result = winrt::make_self<ColorScheme>(uninitialized_t{});
-    return result->_layerJson(json) ? result : nullptr;
+    auto result = winrt::make_self<ColorScheme>(winrt::hstring{});
+    bool isIncomplete = false;
+    return { result->_layerJson(json, isIncomplete) ? result : nullptr, isIncomplete };
 }
 
 // Method Description:
@@ -94,7 +95,7 @@ winrt::com_ptr<ColorScheme> ColorScheme::FromJson(const Json::Value& json)
 // - json: an object which should be a full serialization of a ColorScheme object.
 // Return Value:
 // - Returns true if the given JSON was valid.
-bool ColorScheme::_layerJson(const Json::Value& json)
+bool ColorScheme::_layerJson(const Json::Value& json, bool& isIncomplete)
 {
     // Required fields
     auto isValid = JsonUtils::GetValueForKey(json, NameKey, _Name);
@@ -106,18 +107,27 @@ bool ColorScheme::_layerJson(const Json::Value& json)
     JsonUtils::GetValueForKey(json, CursorColorKey, _CursorColor);
 
     // Required fields
-    size_t colorCount = 0;
+    std::array<bool, ColorSchemeExpectedSize> colorsFound{ false };
     for (const auto& [key, index] : TableColorsMapping)
     {
-        colorCount += JsonUtils::GetValueForKey(json, key, til::at(_table, index));
-        if (colorCount == ColorSchemeExpectedSize)
+        if (JsonUtils::GetValueForKey(json, key, til::at(_table, index)))
         {
-            break;
+            til::at(colorsFound, index) = true;
         }
     }
 
-    isValid &= (colorCount == 16); // Valid schemes should have exactly 16 colors
+    size_t colorsFoundCount = 0;
+    for (const auto found : colorsFound)
+    {
+        if (found)
+        {
+            colorsFoundCount++;
+        }
+    }
 
+    isIncomplete = (colorsFoundCount < ColorSchemeExpectedSize);
+
+    // As long as there is a name, we consider it valid (we fallback missing colors).
     return isValid;
 }
 

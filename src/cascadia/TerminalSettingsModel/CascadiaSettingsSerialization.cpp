@@ -108,6 +108,7 @@ void ParsedSettings::clear()
     colorSchemes.clear();
     fixupsAppliedDuringLoad = false;
     themesChangeLog.clear();
+    incompleteColorSchemes.clear();
 }
 
 // This is a convenience method used by the CascadiaSettings constructor.
@@ -810,10 +811,15 @@ void SettingsLoader::_parse(const OriginTag origin, const winrt::hstring& source
 
         for (const auto& schemeJson : json.colorSchemes)
         {
-            if (const auto scheme = ColorScheme::FromJson(schemeJson))
+            auto [scheme, isIncomplete] = ColorScheme::FromJson(schemeJson);
+            if (scheme)
             {
                 scheme->Origin(origin);
                 settings.colorSchemes.emplace(scheme->Name(), std::move(scheme));
+                if (isIncomplete)
+                {
+                    settings.incompleteColorSchemes.push_back(scheme->Name());
+                }
             }
         }
     }
@@ -897,9 +903,14 @@ void SettingsLoader::_parseFragment(const winrt::hstring& source, const winrt::h
         {
             try
             {
-                if (const auto scheme = ColorScheme::FromJson(schemeJson))
+                auto [scheme, isIncomplete] = ColorScheme::FromJson(schemeJson);
+                if (scheme)
                 {
                     scheme->Origin(OriginTag::Fragment);
+                    if (isIncomplete && applyToUserSettings)
+                    {
+                        settings.incompleteColorSchemes.push_back(scheme->Name());
+                    }
                     if (buildFragmentSettings)
                     {
                         fragmentColorSchemes.emplace_back(winrt::make<FragmentColorSchemeEntry>(scheme->Name(), hstring{ til::u8u16(Json::writeString(_getJsonStyledWriter(), schemeJson)) }));
@@ -1469,6 +1480,11 @@ CascadiaSettings::CascadiaSettings(SettingsLoader&& loader) :
     if (loader.duplicateProfile)
     {
         warnings.emplace_back(Model::SettingsLoadWarnings::DuplicateProfile);
+    }
+
+    if (!loader.userSettings.incompleteColorSchemes.empty())
+    {
+        warnings.emplace_back(Model::SettingsLoadWarnings::IncompleteColorScheme);
     }
 
     _globals = loader.userSettings.globals;
